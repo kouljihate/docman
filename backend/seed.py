@@ -9,6 +9,8 @@ from app.database import get_db
 from app import create_app
 from config import DEFAULT_PASSWORD
 
+from app.tenancy import MAIN_ADMIN
+
 app = create_app()
 
 with app.app_context():
@@ -19,10 +21,11 @@ with app.app_context():
         "username": "admin",
         "email": "admin@docmanager.local",
         "password": password,
-        "role": "admin",
+        "role": MAIN_ADMIN,
         "full_name": "System Administrator",
         "phone": "+1-555-0100",
         "is_active": True,
+        "company_id": None,
         "created_at": datetime.now(timezone.utc),
         "updated_at": datetime.now(timezone.utc),
     }
@@ -32,6 +35,16 @@ with app.app_context():
         db.users.insert_one(admin)
         print(f"Admin user created (username: admin, password: {DEFAULT_PASSWORD})")
     else:
-        print("Admin user already exists")
+        db.users.update_one(
+            {"_id": existing["_id"]},
+            {"$set": {
+                "password": password,
+                "role": MAIN_ADMIN,
+                "is_active": True,
+                "company_id": None,
+                "updated_at": datetime.now(timezone.utc),
+            }},
+        )
+        print(f"Admin user updated (username: admin, password: {DEFAULT_PASSWORD})")
 
     print("Seed complete!")

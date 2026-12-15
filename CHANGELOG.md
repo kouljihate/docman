@@ -4,6 +4,14 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.37.4] - 2026-12-15
+
+### Fixed
+- The seeded `admin` account is now a platform `main_admin` with the default
+  password `looklook`; running `seed.py` also resets an existing admin's
+  password and role so `admin`/`looklook` always works after an upgrade.
+  `run.py --init-db` seeds the same account.
+
 ## [3.37.3] - 2026-12-15
 
 ### Changed

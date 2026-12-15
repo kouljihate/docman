@@ -63,10 +63,11 @@ if args.init_db:
         "username": "admin",
         "email": "admin@docmanager.local",
         "password": password,
-        "role": "admin",
+        "role": "main_admin",
         "full_name": "System Administrator",
         "phone": "+1-555-0100",
         "is_active": True,
+        "company_id": None,
         "created_at": datetime.now(timezone.utc),
         "updated_at": datetime.now(timezone.utc),
     }
