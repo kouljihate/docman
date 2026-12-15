@@ -4,6 +4,28 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.34.0] - 2026-11-27
+
+### Added
+- Phase 0 of the microservices plan: the event bus foundation, with the
+  monolith still serving every route and page.
+- `shared/docman_common/`: event envelope (`make_event`, routing keys,
+  topology with `docman.events`, `docman.dlx` and the notification, audit and
+  report queues), outbox helpers (`enqueue`, `relay_once`, `mark_sent`,
+  `mark_failed`, idempotent consumer wrapper) and the `RabbitBroker` wrapper
+  around `pika` (persistent JSON messages, manual ack, dead letter).
+- `outbox` collection: task creation writes `task.created` (and
+  `task.validation_requested` for an employee), assigning an activity writes
+  `activity.assigned`. The request never waits on RabbitMQ.
+- `backend/outbox_relay.py` and the `relay` service in docker-compose.yml:
+  declares the topology and moves pending outbox rows to RabbitMQ.
+- `rabbitmq` service (rabbitmq:3.12-management-alpine) in docker-compose.yml,
+  with `RABBITMQ_URL` and `OUTBOX_RELAY_INTERVAL` settings.
+
+### Changed
+- Docker image copies `shared/` and sets `PYTHONPATH=/app/shared`;
+  `requirements.txt` adds `pika==1.3.2`.
+
 ## [3.33.0] - 2026-11-27
 
 ### Added

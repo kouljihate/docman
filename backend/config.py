@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings
 from typing import Optional
 
 
-VERSION = "3.33.0"
+VERSION = "3.34.0"
 
 # Password handed to bootstrapped and seeded accounts when none is given.
 DEFAULT_PASSWORD = "looklook"
@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     jwt_access_token_expires: int = 86400
     # Set COOKIE_SECURE=true when the app is served over HTTPS.
     cookie_secure: bool = False
+    # RabbitMQ connection string for the outbox relay. Empty = no relay.
+    rabbitmq_url: str = ""
+    # Seconds between two outbox batches.
+    outbox_relay_interval: float = 2.0
 
     class Config:
         env_file = ".env"

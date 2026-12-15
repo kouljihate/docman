@@ -10,6 +10,22 @@
 # The app no longer waits on a database it is not using: the mongo dependency is
 # marked `required: false`, so it is skipped when the local-db profile is off.
 services:
+  rabbitmq:
+    image: rabbitmq:3.12-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-docman}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-docman}
+    ports:
+      # Management UI: http://localhost:15672 (user / password above).
+      - "${RABBITMQ_UI_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 15s
+
   mongo:
     image: mongo:7
     profiles: ["local-db"]
@@ -27,11 +43,14 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-3.33.0}
-    image: document-manager:${APP_VERSION:-3.28.2}
+        APP_VERSION: ${APP_VERSION:-3.34.0}
+    image: document-manager:${APP_VERSION:-3.34.0}
     restart: unless-stopped
     depends_on:
       mongo:
+        condition: service_healthy
+        required: false
+      rabbitmq:
         condition: service_healthy
         required: false
     environment:
@@ -43,12 +62,38 @@ services:
       JWT_ACCESS_TOKEN_EXPIRES: ${JWT_ACCESS_TOKEN_EXPIRES:-86400}
       # Set to true when the app is served over HTTPS.
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # RabbitMQ of the event bus (Phase 0: only the outbox relay uses it).
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://docman:docman@rabbitmq:5672/%2F}
+      OUTBOX_RELAY_INTERVAL: ${OUTBOX_RELAY_INTERVAL:-2}
     ports:
       - "${APP_PORT:-5000}:5000"
     volumes:
       # Uploaded PDFs and the request/screenshot folders survive rebuilds.
       - ./backend/documents:/app/backend/documents
       - ./requests:/app/requests
+
+  # Outbox relay: sends the pending outbox rows to RabbitMQ. Same image as the
+  # app, different command, so the monolith keeps serving every route.
+  relay:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-3.34.0}
+    image: document-manager:${APP_VERSION:-3.34.0}
+    command: ["python", "outbox_relay.py"]
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+        required: false
+      rabbitmq:
+        condition: service_healthy
+        required: false
+    environment:
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/cse}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-super-secret-key-change-in-production}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://docman:docman@rabbitmq:5672/%2F}
+      OUTBOX_RELAY_INTERVAL: ${OUTBOX_RELAY_INTERVAL:-2}
 
 volumes:
   mongo_data:

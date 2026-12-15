@@ -7,8 +7,10 @@ import mongomock
 import pytest
 from bson import ObjectId
 
-BACKEND_DIR = Path(__file__).resolve().parents[1] / "backend"
+ROOT_DIR = Path(__file__).resolve().parents[1]
+BACKEND_DIR = ROOT_DIR / "backend"
 sys.path.insert(0, str(BACKEND_DIR))
+sys.path.insert(0, str(ROOT_DIR / "shared"))
 
 # Configure before the app modules read their settings.
 os.environ.setdefault("MONGO_URI", "mongodb://localhost:27017/docmanager_test")

@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from app.database import get_db
+from app.events import publish_event
 from app.models.task import TaskCreate, TaskResponse, TaskUpdate
 from app.services.audit_service import AuditService
 from app.socketio_server import notify_badge_update, notify_user
@@ -19,6 +20,7 @@ from app.tenancy import (
     to_object_id,
 )
 from app.utils.localize import localize_task
+from docman_common.events import ROUTING_KEYS
 
 tasks_bp = Blueprint("tasks", __name__, url_prefix="/api/tasks")
 
@@ -99,6 +101,26 @@ def create_task():
     # A local admin validates the tasks their employees add.
     if is_local_employee():
         _notify_local_admins(db, task_dict, result.inserted_id)
+
+    # Domain event for the future services; written to the outbox in the same
+    # database, so a broker outage cannot lose it.
+    publish_event(
+        ROUTING_KEYS["task_created"],
+        {
+            "task_id": str(result.inserted_id),
+            "title": task_data.title,
+            "needs_validation": is_local_employee(),
+        },
+        company_id=task_dict["company_id"],
+        actor_id=current_user_id(),
+    )
+    if is_local_employee():
+        publish_event(
+            ROUTING_KEYS["task_validation_requested"],
+            {"task_id": str(result.inserted_id), "title": task_data.title},
+            company_id=task_dict["company_id"],
+            actor_id=current_user_id(),
+        )
 
     return jsonify(TaskResponse(**localize_task(task_dict)).model_dump(by_alias=True)), 201
 

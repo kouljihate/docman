@@ -100,9 +100,30 @@ docker compose exec app python migrate_tenancy.py --main-admin admin
   registrations are always customers. Admins create staff via `/api/users`.
 - Do not expose tokens to `localStorage` or inline JSON responses again.
 
+## Event bus (Phase 0 of the microservices plan)
+
+- `shared/docman_common/` holds the shared code every service will import:
+  event envelope and routing keys (`events.py`), outbox helpers (`outbox.py`)
+  and the RabbitMQ wrapper (`broker.py`, package `pika`).
+- The monolith still serves every route. Routes call `publish_event()` from
+  `backend/app/events.py`; that writes a row to the `outbox` collection of the
+  same database. It never blocks on RabbitMQ.
+- `backend/outbox_relay.py` (the `relay` container in docker-compose.yml)
+  declares the topology (`docman.events`, `docman.dlx`, `docman.dead.q`, the
+  `notifications.q`, `audit.q` and `reports.q` queues) and publishes pending
+  rows. A row that fails 3 times becomes `dead` for inspection.
+- `docker compose up --build` now also starts `rabbitmq` (management UI on
+  http://localhost:15672, default `docman` / `docman`). Set `RABBITMQ_URL` in
+  `.env` to use another broker.
+- Locally, `shared/` is added to `sys.path` by `backend/run.py`, `outbox_relay.py`
+  and `tests/conftest.py`; the Docker image sets `PYTHONPATH=/app/shared`.
+- Consumers must be idempotent: use `idempotent_handler(db, consumer_name, fn)`
+  so a redelivered `event_id` is skipped.
+
 ## Layout
 
 - `backend/` — Flask + Socket.IO backend, Jinja templates, static assets.
+- `shared/` — `docman_common`, the package shared by the monolith and the future services.
 - `backend/documents/` — uploaded PDFs (mounted volume in Docker).
 - `requests/` — request/screenshot folders written by the request feature.
 - `cse_app/` — Flutter mobile client (not deployed by Docker or the web app).

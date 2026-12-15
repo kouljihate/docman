@@ -42,7 +42,8 @@ def test_local_admin_creates_and_lists_customer_payments(client, db, make_token,
             "label": "Facture 2026-014",
             "amount": 2500,
             "currency": "MAD",
-            "due_date": "2026-12-05",
+            # A due date in the future keeps the test independent of the clock.
+            "due_date": (datetime.now(timezone.utc) + timedelta(days=5)).strftime("%Y-%m-%d"),
             "method": "transfer",
         },
     )

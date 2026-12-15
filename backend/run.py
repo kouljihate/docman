@@ -10,6 +10,10 @@ from pathlib import Path
 backend_dir = os.path.dirname(os.path.abspath(__file__))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
+# Shared package (event envelope, outbox, RabbitMQ client).
+shared_dir = os.path.join(os.path.dirname(backend_dir), "shared")
+if os.path.isdir(shared_dir) and shared_dir not in sys.path:
+    sys.path.insert(0, shared_dir)
 
 # Load .env from executable's directory when packaged
 if getattr(sys, "frozen", False):

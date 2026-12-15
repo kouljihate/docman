@@ -3,6 +3,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from bson import ObjectId
 from app.database import get_db
+from app.events import publish_event
 from app.services.audit_service import AuditService
 from app.socketio_server import notify_user, notify_badge_update
 from app.tenancy import (
@@ -18,6 +19,7 @@ from app.tenancy import (
     role_required,
     to_object_id,
 )
+from docman_common.events import ROUTING_KEYS
 
 activities_bp = Blueprint("activities", __name__, url_prefix="/api/activities")
 
@@ -336,6 +338,18 @@ def assign_activity(activity_id):
             },
         )
         notify_badge_update(str(employee["_id"]))
+
+        publish_event(
+            ROUTING_KEYS["activity_assigned"],
+            {
+                "activity_id": activity_id,
+                "title": activity.get("title"),
+                "assigned_to": str(employee["_id"]),
+                "affair_id": str(activity["affair_id"]) if activity.get("affair_id") else None,
+            },
+            company_id=current_company_id(),
+            actor_id=current_user_id(),
+        )
 
         AuditService.log(
             action="update",
