@@ -94,6 +94,18 @@
                             <label class="form-check-label" for="settingsLang-{{ code }}">{{ label }}</label>
                         </div>
                         {% endfor %}
+
+                        <hr class="my-3">
+                        <p class="form-label fw-semibold mb-2">Database</p>
+                        {% for value, label in [('local', 'Local'), ('docker', 'Docker'), ('cloud', 'Cloud')] %}
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="db"
+                                   id="settingsDb-{{ value }}" value="{{ value }}"
+                                   {{ 'checked' if db_mode == value }} disabled>
+                            <label class="form-label mb-0" for="settingsDb-{{ value }}">{{ label }}</label>
+                        </div>
+                        {% endfor %}
+                        <div class="form-text small text-muted mt-1">Set via MONGO_URI / MONGO_HOST at startup.</div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{{ _('cancel') }}</button>

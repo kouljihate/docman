@@ -4,6 +4,12 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.37.2] - 2026-12-15
+
+### Added
+- Settings dialog now shows the configured database mode (Local, Docker or
+  Cloud) as read-only radios, detected from `MONGO_URI` at startup.
+
 ## [3.37.1] - 2026-12-15
 
 ### Changed

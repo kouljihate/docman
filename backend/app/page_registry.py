@@ -30,7 +30,7 @@ MODALS = {
         "element": "settingsModal",
         "form": "settingsForm",
         "title": "Settings",
-        "purpose": "Opened by the gear icon in the shared footer; picks the interface language and applies it through GET /set-language.",
+        "purpose": "Opened by the gear icon in the shared footer; picks the interface language and shows the configured database mode (Local/Docker/Cloud).",
     },
     "tableExportModal": {
         "id": "MDL-TABLE-EXPORT",

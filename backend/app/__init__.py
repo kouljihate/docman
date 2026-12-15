@@ -152,6 +152,15 @@ def create_app():
 
         user_id = str(user["_id"]) if user else None
 
+        # Detect the configured database mode for the Settings dialog.
+        _uri = (settings.mongo_uri or "").lower()
+        if "localhost" in _uri or "127.0.0.1" in _uri:
+            db_mode = "local"
+        elif "://mongo" in _uri or "@mongo" in _uri or "mongo:" in _uri:
+            db_mode = "docker"
+        else:
+            db_mode = "cloud"
+
         # Where the footer language switcher returns to: the current page,
         # keeping every query argument except the language itself.
         footer_next = request.path
@@ -185,6 +194,7 @@ def create_app():
             version=VERSION,
             company=company,
             footer_next=footer_next,
+            db_mode=db_mode,
             # Catalogue entry of the page being rendered (None for API routes),
             # used by the footer page-id badge and its information dialog.
             page_info=lookup_page_info(request.endpoint),
