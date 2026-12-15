@@ -4,6 +4,20 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.36.0] - 2026-12-15
+
+### Added
+- Phase 2 of the microservices plan: the audit consumer,
+  `services/audit/worker.py`. It consumes `audit.q` (bound to `#`, so it sees
+  the whole event stream) through `idempotent_handler` and records each event
+  once in the `audit_events` collection; redelivered event ids are skipped.
+- `audit` service in docker-compose.yml, built from the same image as the app
+  with its own command.
+
+### Changed
+- The monolith keeps every route and page unchanged; it still writes its own
+  audit log.
+
 ## [3.35.3] - 2026-12-15
 
 ### Changed

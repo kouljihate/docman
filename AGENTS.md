@@ -176,6 +176,11 @@ docker compose exec app python migrate_tenancy.py --main-admin admin
   `notifications.q` with `idempotent_handler` and records each event once in
   the `notification_events` collection. The monolith still serves every route
   and creates the in-app notifications itself.
+- Phase 2 adds the audit consumer: `services/audit/worker.py` (the `audit`
+  service in docker-compose.yml). It consumes `audit.q` (bound to `#`, the
+  whole stream) with `idempotent_handler` and records each event once in the
+  `audit_events` collection. The monolith still serves every route and writes
+  its own audit log.
 
 ## Layout
 

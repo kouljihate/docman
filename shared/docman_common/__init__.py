@@ -2,7 +2,8 @@
 
 The event envelope and routing keys, the outbox helpers and the RabbitMQ
 client. The monolith and the consumer services (Phase 1: the notifications
-service) import this package, so the contract stays in one place.
+service, Phase 2: the audit service) import this package, so the contract
+stays in one place.
 """
 
 from .events import (
