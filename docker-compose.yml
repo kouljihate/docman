@@ -43,8 +43,8 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-3.35.1}
-    image: document-manager:${APP_VERSION:-3.35.1}
+        APP_VERSION: ${APP_VERSION:-3.35.2}
+    image: document-manager:${APP_VERSION:-3.35.2}
     restart: unless-stopped
     depends_on:
       mongo:
@@ -78,8 +78,8 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-3.35.1}
-    image: document-manager:${APP_VERSION:-3.35.1}
+        APP_VERSION: ${APP_VERSION:-3.35.2}
+    image: document-manager:${APP_VERSION:-3.35.2}
     command: ["python", "outbox_relay.py"]
     restart: unless-stopped
     depends_on:
@@ -102,8 +102,8 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-3.35.1}
-    image: document-manager:${APP_VERSION:-3.35.1}
+        APP_VERSION: ${APP_VERSION:-3.35.2}
+    image: document-manager:${APP_VERSION:-3.35.2}
     command: ["python", "/app/services/notifications/worker.py"]
     restart: unless-stopped
     depends_on:

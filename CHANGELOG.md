@@ -4,6 +4,13 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.35.2] - 2026-12-15
+
+### Changed
+- `AGENTS.md` documents the command to copy the `services` collection from the
+  cloud database into the local Docker MongoDB (`cse.services`, run inside the
+  `app` container). No application code changed.
+
 ## [3.35.1] - 2026-12-15
 
 ### Changed

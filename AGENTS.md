@@ -58,6 +58,28 @@ It copies every collection and its indexes, refusing to overwrite a non-empty
 target unless `--drop` (replace) or `--append` is passed. Uploaded files in
 `backend/documents/` are not part of the copy.
 
+To copy one collection from the cloud database to the local Docker MongoDB, run
+it inside the `app` container (the local `mongo` service has no host port). Put
+the cloud URI in `CLOUD`; the local `services` collection is replaced by the
+cloud documents:
+
+```bash
+docker compose exec -T app python - <<'PY'
+import pymongo
+
+CLOUD = "mongodb+srv://<user>:<password>@cluster0.vhxrozb.mongodb.net/cse?retryWrites=true&w=majority"
+src = pymongo.MongoClient(CLOUD)["cse"]["services"]
+dst = pymongo.MongoClient("mongodb://mongo:27017")["cse"]["services"]
+
+docs = list(src.find())
+print("cloud services:", len(docs))
+if docs:
+    dst.drop()
+    dst.insert_many(docs)
+print("local services:", dst.count_documents({}))
+PY
+```
+
 ## Tests
 
 Tests use pytest with an in-memory MongoDB (`mongomock`), so no database is
