@@ -4,6 +4,20 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.37.0] - 2026-12-15
+
+### Added
+- Phase 3 of the microservices plan: the reports consumer,
+  `services/reports/worker.py`. It consumes `reports.q` (bound to
+  `affair.created`, `payment.paid`, `document.uploaded`) through
+  `idempotent_handler` and records each event once in the `report_events`
+  collection; redelivered event ids are skipped.
+- `reports` service in docker-compose.yml, built from the same image as the
+  app with its own command.
+
+### Changed
+- The monolith keeps every route, page and report unchanged.
+
 ## [3.36.0] - 2026-12-15
 
 ### Added

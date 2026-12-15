@@ -181,6 +181,11 @@ docker compose exec app python migrate_tenancy.py --main-admin admin
   whole stream) with `idempotent_handler` and records each event once in the
   `audit_events` collection. The monolith still serves every route and writes
   its own audit log.
+- Phase 3 adds the reports consumer: `services/reports/worker.py` (the
+  `reports` service in docker-compose.yml). It consumes `reports.q` (bound to
+  `affair.created`, `payment.paid`, `document.uploaded`) with
+  `idempotent_handler` and records each event once in the `report_events`
+  collection. The monolith still serves every route and its own reports.
 
 ## Layout
 
