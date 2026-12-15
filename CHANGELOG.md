@@ -4,6 +4,13 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.35.3] - 2026-12-15
+
+### Changed
+- `AGENTS.md` has a "Without Docker (Windows)" section with the cmd and
+  PowerShell commands to install the requirements, set `MONGO_URI`, run the app
+  and seed the admin user against the local MongoDB service.
+
 ## [3.35.2] - 2026-12-15
 
 ### Changed

@@ -80,6 +80,35 @@ print("local services:", dst.count_documents({}))
 PY
 ```
 
+### Without Docker (Windows)
+
+Use a local MongoDB on `localhost:27017` (Windows service `MongoDB`) and the
+project venv. RabbitMQ is not needed: the relay and the notifications service
+do not run, the rest of the app works.
+
+In cmd, from `backend\`:
+
+```cmd
+..\venv\Scripts\activate.bat
+python -m pip install -r ..\requirements.txt
+set MONGO_URI=mongodb://localhost:27017/cse
+python run.py
+```
+
+In PowerShell, from `backend\` (no activation needed):
+
+```powershell
+..\venv\Scripts\python.exe -m pip install -r ..\requirements.txt
+$env:MONGO_URI = "mongodb://localhost:27017/cse"
+..\venv\Scripts\python.exe run.py
+```
+
+Set `MONGO_URI` in every new window: it overrides `.env`, where `mongo:27017`
+is a Docker name that does not resolve on Windows. To create the admin user,
+run `python seed.py` (or `..\venv\Scripts\python.exe seed.py`) in a second
+window with the same `MONGO_URI` (`admin` / `looklook`). Open
+http://127.0.0.1:5000.
+
 ## Tests
 
 Tests use pytest with an in-memory MongoDB (`mongomock`), so no database is
