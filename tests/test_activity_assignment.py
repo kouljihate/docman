@@ -255,3 +255,73 @@ def test_activity_status_badges_are_yellow_orange_and_green(
     assert "'pending': 'warning'" in body
     assert "'in_progress': 'orange'" in body
     assert "'completed': 'success'" in body
+
+
+def _activity(db, company_id, customer_id, employee_id, **extra):
+    now = datetime.now(timezone.utc)
+    doc = {
+        "_id": ObjectId(),
+        "title": "Suivi dossier",
+        "description": None,
+        "status": "in_progress",
+        "company_id": company_id,
+        "customer_id": customer_id,
+        "assigned_to": employee_id,
+        "assigned_by": employee_id,
+        "task_ids": [],
+        "notes": None,
+        "created_at": now,
+        "updated_at": now,
+    }
+    doc.update(extra)
+    db.activities.insert_one(doc)
+    return doc
+
+
+def test_notes_accumulate_and_are_listed_with_author_and_date(
+    client, db, make_token, make_user, make_company
+):
+    """PG-ACTIVITIES: every saved note is kept for the activity's notes card."""
+    company, admin, employee, customer = _setup(make_company, make_user, db)
+    activity = _activity(db, company["_id"], customer["_id"], employee["_id"])
+    _login(client, make_token, employee)
+
+    assert (
+        client.put(
+            f"/api/activities/{activity['_id']}/note", json={"note": "Appel client"}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.put(
+            f"/api/activities/{activity['_id']}/note", json={"note": "Dossier transmis"}
+        ).status_code
+        == 200
+    )
+
+    detail = client.get(f"/api/activities/{activity['_id']}").get_json()
+    assert [n["note"] for n in detail["notes_history"]] == ["Appel client", "Dossier transmis"]
+    assert detail["notes"] == "Dossier transmis"
+    first = detail["notes_history"][0]
+    assert first["by"] == str(employee["_id"])
+    assert first["by_name"] == "Acme-Emp"
+    assert first["created_at"]
+
+    # An empty note is refused instead of wiping the history.
+    assert (
+        client.put(f"/api/activities/{activity['_id']}/note", json={"note": "   "}).status_code
+        == 400
+    )
+
+
+def test_activity_page_renders_the_notes_card_under_the_tasks(
+    client, make_token, make_user, make_company, db
+):
+    company, admin, employee, customer = _setup(make_company, make_user, db)
+    _login(client, make_token, admin)
+
+    body = client.get("/activities").get_data(as_text=True)
+
+    assert "actNotesCard-${a._id}" in body
+    assert "notes_history" in body
+    assert "openNoteModal('${a._id}')" in body

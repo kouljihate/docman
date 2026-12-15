@@ -190,6 +190,17 @@ async function loadActivities() {
             'cancelled': '{{ _('cancelled') }}',
         }[a.status] || a.status;
         const taskNames = a.task_names || [];
+        const notes = (a.notes_history && a.notes_history.length)
+            ? a.notes_history
+            : (a.notes ? [{ note: a.notes, by_name: '', created_at: null }] : []);
+        const notesList = notes.length === 0
+            ? '<p class="text-muted mb-0 small">{{ _('no_notes') }}</p>'
+            : '<ul class="list-unstyled mb-0">' + notes.map(n => `
+                <li class="mb-2">
+                    <div class="small" style="white-space:pre-line">${n.note}</div>
+                    <small class="text-muted">${n.by_name || ''}${n.by_name && n.created_at ? ' &middot; ' : ''}${n.created_at ? formatDate(n.created_at) : ''}</small>
+                </li>
+            `).join('') + '</ul>';
         return `
         <tr>
             <td><strong>${a.title}</strong>${a.affair_name ? `<br><small class="text-muted"><i class="bi bi-folder me-1"></i>${a.affair_reference ? `<code>${a.affair_reference}</code> · ` : ''}${a.affair_name}</small>` : ''}</td>
@@ -222,7 +233,7 @@ async function loadActivities() {
                     <i class="bi bi-trash"></i>
                 </button>
                 {% endif %}
-                <button class="btn btn-sm ${a.notes ? 'btn-outline-warning' : 'btn-outline-secondary'}" onclick="openNoteModal('${a._id}','${(a.notes || '').replace(/'/g,"\\'").replace(/\n/g,"\\n")}')" title="{{ _('note') }}">
+                <button class="btn btn-sm ${a.notes ? 'btn-outline-warning' : 'btn-outline-secondary'}" onclick="openNoteModal('${a._id}')" title="{{ _('note') }}">
                     <i class="bi ${a.notes ? 'bi-sticky-fill' : 'bi-sticky'}"></i>
                 </button>
             </td>
@@ -233,6 +244,13 @@ async function loadActivities() {
                     <strong>{{ _('tasks') }}</strong>
                     ${taskNames.length === 0 ? '<p class="text-muted mb-0 small">{{ _('no_tasks') }}</p>' :
                       '<ul class="mb-0">' + taskNames.map(n => `<li class="small">${n}</li>`).join('') + '</ul>'}
+                    <div class="card mt-3" id="actNotesCard-${a._id}">
+                        <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                            <strong><i class="bi bi-sticky me-1"></i>{{ _('notes') }}</strong>
+                            <span class="badge bg-secondary">${notes.length}</span>
+                        </div>
+                        <div class="card-body py-2">${notesList}</div>
+                    </div>
                 </div>
             </td>
         </tr>`;
@@ -305,9 +323,10 @@ async function saveAssignment(e) {
 
 let noteActivityId = null;
 
-function openNoteModal(id, note) {
+function openNoteModal(id) {
     noteActivityId = id;
-    document.getElementById('noteText').value = note || '';
+    // Notes are appended, never edited: the composer always starts empty.
+    document.getElementById('noteText').value = '';
     new bootstrap.Modal(document.getElementById('noteModal')).show();
 }
 

@@ -490,6 +490,7 @@ PAGES = {
             "Customer column linking to the customer's information dialog (name, contact, CIN, address, affairs)",
             "Create activity dialog (customer, affair, tasks, assignee)",
             "Note dialog appending to the activity timeline",
+            "Notes card under the tasks of an expanded row, listing every note with its author and date",
         ],
         "modals": ["activityModal", "noteModal", "assignActivityModal", "customerInfoModal"],
         "apis": [
@@ -497,6 +498,7 @@ PAGES = {
             "POST /api/activities/",
             "PUT /api/activities/<id>",
             "PUT /api/activities/<id>/assign",
+            "PUT /api/activities/<id>/note",
             "GET /api/customers/",
             "GET /api/tasks/",
             "GET /api/users/?role=employee",

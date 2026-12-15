@@ -4,6 +4,19 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.33.0] - 2026-11-27
+
+### Added
+- PG-ACTIVITIES: a Notes card sits under the tasks of an expanded activity row
+  and lists every note added to it, with its author and date.
+- Notes now accumulate: `PUT /api/activities/<id>/note` appends the note to the
+  activity's `notes_history` (author id, author name, ISO timestamp) while
+  `notes` keeps the latest one for the row badge.
+
+### Changed
+- The note dialog always starts empty and saves a new note, instead of
+  overwriting the previous one; an empty note is rejected with 400.
+
 ## [3.32.1] - 2026-11-27
 
 ### Changed

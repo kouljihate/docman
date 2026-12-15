@@ -608,13 +608,27 @@ def update_activity_note(activity_id):
     if role != LOCAL_ADMIN and str(activity["assigned_to"]) != identity:
         return jsonify({"error": "Forbidden"}), 403
 
-    data = request.get_json()
-    note = data.get("note", "").strip() or None
+    data = request.get_json(silent=True) or {}
+    note = (data.get("note") or "").strip()
+    if not note:
+        return jsonify({"error": "Note is required"}), 400
 
+    author = db.users.find_one({"_id": ObjectId(identity)}, {"full_name": 1, "username": 1}) or {}
     now = datetime.now(timezone.utc)
+    # Notes accumulate: the latest one stays in ``notes`` for the table flag,
+    # and every note is kept in ``notes_history`` for the activity's notes card.
+    entry = {
+        "note": note,
+        "by": identity,
+        "by_name": author.get("full_name") or author.get("username"),
+        "created_at": now.isoformat(),
+    }
     db.activities.update_one(
         {"_id": ObjectId(activity_id)},
-        {"$set": {"notes": note, "updated_at": now}},
+        {
+            "$set": {"notes": note, "updated_at": now},
+            "$push": {"notes_history": entry},
+        },
     )
 
     AuditService.log(
@@ -622,10 +636,10 @@ def update_activity_note(activity_id):
         entity_type="activity",
         entity_id=activity_id,
         performed_by=identity,
-        description=f"Note updated on activity '{activity.get('title')}'",
+        description=f"Note added to activity '{activity.get('title')}'",
     )
 
-    return jsonify({"ok": True, "note": note}), 200
+    return jsonify({"ok": True, "note": note, "notes_history": entry}), 200
 
 
 @activities_bp.route("/<activity_id>", methods=["DELETE"])
