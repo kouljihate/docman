@@ -4,6 +4,15 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.35.1] - 2026-12-15
+
+### Changed
+- The stack runs on the bundled local MongoDB by default: the `mongo` service
+  is no longer behind the `local-db` profile, so `docker compose up --build`
+  starts it with the app, the relay and the notifications consumer, and the
+  default `MONGO_URI` is `mongodb://mongo:27017/cse`. Setting `MONGO_URI` in
+  `.env` still points the stack at Atlas.
+
 ## [3.35.0] - 2026-12-15
 
 ### Added

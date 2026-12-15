@@ -1,14 +1,15 @@
-# Document Manager stack: the web app, plus an optional local MongoDB.
+# Document Manager stack: the web app, the event bus, and the bundled local
+# MongoDB. The local mongo service starts with the stack by default.
 #
-#   Cloud database (set MONGO_URI in .env):
+#   Bundled local MongoDB (no .env needed, default MONGO_URI):
+#     docker compose up --build
+#     docker compose down
+#
+#   Cloud database: set MONGO_URI in .env to the Atlas connection string and run
 #     docker compose up --build
 #
-#   Bundled local MongoDB (no .env needed):
-#     docker compose --profile local-db up --build
-#     docker compose --profile local-db down     # also stops the mongo container
-#
-# The app no longer waits on a database it is not using: the mongo dependency is
-# marked `required: false`, so it is skipped when the local-db profile is off.
+# The mongo dependency is still `required: false`, so a cloud-only deployment
+# keeps working even when the local mongo container is stopped.
 services:
   rabbitmq:
     image: rabbitmq:3.12-management-alpine
@@ -28,7 +29,6 @@ services:
 
   mongo:
     image: mongo:7
-    profiles: ["local-db"]
     restart: unless-stopped
     volumes:
       - mongo_data:/data/db
@@ -43,8 +43,8 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-3.35.0}
-    image: document-manager:${APP_VERSION:-3.35.0}
+        APP_VERSION: ${APP_VERSION:-3.35.1}
+    image: document-manager:${APP_VERSION:-3.35.1}
     restart: unless-stopped
     depends_on:
       mongo:
@@ -78,8 +78,8 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-3.35.0}
-    image: document-manager:${APP_VERSION:-3.35.0}
+        APP_VERSION: ${APP_VERSION:-3.35.1}
+    image: document-manager:${APP_VERSION:-3.35.1}
     command: ["python", "outbox_relay.py"]
     restart: unless-stopped
     depends_on:
@@ -102,8 +102,8 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-3.35.0}
-    image: document-manager:${APP_VERSION:-3.35.0}
+        APP_VERSION: ${APP_VERSION:-3.35.1}
+    image: document-manager:${APP_VERSION:-3.35.1}
     command: ["python", "/app/services/notifications/worker.py"]
     restart: unless-stopped
     depends_on:

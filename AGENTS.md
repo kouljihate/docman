@@ -33,14 +33,15 @@ bump and tag.
 
 ## Running the app
 
+- Bundled local MongoDB (default): `docker compose up --build` starts the
+  `mongo` service with the rest of the stack and the app connects to
+  `mongodb://mongo:27017/cse` when `MONGO_URI` is not set. Stop everything with
+  `docker compose down`.
 - Cloud database: copy `.env.example` to `.env`, set `MONGO_URI` to the Atlas
   connection string (keep the `/cse` database name in the path), then
   `docker compose up --build` → http://localhost:5000. Percent-encode special
   characters in the password (`@` → `%40`) and quote the value, or an unquoted
   `&` in the query string breaks shell sourcing of `.env`.
-- Bundled local MongoDB: `docker compose --profile local-db up --build` (no
-  `.env` needed; the `mongo` service is an opt-in `local-db` profile). Stop it
-  with `docker compose --profile local-db down`.
 - Optional default admin: `docker compose exec app python seed.py` (`admin` / `looklook`; the default password lives in `backend/config.py` as `DEFAULT_PASSWORD`)
 - Version check: `curl http://localhost:5000/api/health` → `{"status":"ok","db":"connected","version":"..."}`
 
@@ -48,7 +49,7 @@ To move existing local data into a cloud database, keep the local stack up and
 run the copy script (target from `MONGO_TARGET_URI` or `--target`):
 
 ```bash
-docker compose --profile local-db up -d
+docker compose up -d
 docker compose exec app python copy_to_atlas.py --target "mongodb+srv://.../cse" --dry-run
 docker compose exec app python copy_to_atlas.py --target "mongodb+srv://.../cse" --yes
 ```
