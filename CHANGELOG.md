@@ -4,6 +4,12 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.37.3] - 2026-12-15
+
+### Changed
+- Hovering the footer database icon now shows the live connection state together
+  with the configured database mode (Local, Docker or Cloud).
+
 ## [3.37.2] - 2026-12-15
 
 ### Added

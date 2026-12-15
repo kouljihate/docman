@@ -50,7 +50,9 @@
                     </button>
                     <span id="db-status" class="app-footer-icon db-status-icon db-checking"
                           role="status" tabindex="0" data-state="checking"
-                          title="{{ _('database_checking') }}" aria-label="{{ _('database_checking') }}">
+                          data-db-mode="{{ db_mode }}"
+                          title="{{ _('database_checking') }} ({{ db_mode|capitalize }})"
+                          aria-label="{{ _('database_checking') }} ({{ db_mode|capitalize }})">
                         <i class="bi bi-database-fill"></i>
                     </span>
                 </div>

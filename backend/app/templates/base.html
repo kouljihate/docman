@@ -243,14 +243,17 @@
             var icon = document.getElementById('db-status');
             if (!icon) return;
             var states = { ok: 'dbConnected', err: 'dbDisconnected', checking: 'dbChecking' };
+            var mode = (icon.dataset.dbMode || '').toLowerCase();
+            var modeLabel = mode ? mode.charAt(0).toUpperCase() + mode.slice(1) : '';
 
             function setDbStatus(state) {
                 icon.classList.remove('db-ok', 'db-err', 'db-checking');
                 icon.classList.add('db-' + state);
                 icon.dataset.state = state;
                 var text = window.APP_I18N[states[state]];
-                icon.title = text;
-                icon.setAttribute('aria-label', text);
+                var full = modeLabel ? text + ' (' + modeLabel + ')' : text;
+                icon.title = full;
+                icon.setAttribute('aria-label', full);
             }
 
             function checkDb() {
