@@ -4,6 +4,14 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.37.1] - 2026-12-15
+
+### Changed
+- A fresh clone now runs on a Windows machine with a local MongoDB and no
+  Docker: `run.py` uses the default `mongodb://localhost:27017/cse` URI when
+  `MONGO_URI`/`MONGO_HOST` are not set, and settings load `.env` from the
+  `backend` folder regardless of the working directory.
+
 ## [3.37.0] - 2026-12-15
 
 ### Added

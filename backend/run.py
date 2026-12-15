@@ -38,8 +38,8 @@ if db_host:
     # Apply the override before the app is imported: app.database builds its
     # MongoClient from settings at import time.
     settings.mongo_uri = f"mongodb://{db_host}:27017/cse"
-elif not os.environ.get("MONGO_URI") and not any("pytest" in a for a in sys.argv):
-    print("ERROR: --db-host is required (set MONGO_HOST or MONGO_URI in .env, or pass --db-host)")
+elif not settings.mongo_uri:
+    print("ERROR: no MongoDB URI configured (set MONGO_URI or MONGO_HOST in .env, or pass --db-host)")
     print("Usage: python run.py --db-host 192.168.1.100")
     sys.exit(1)
 
