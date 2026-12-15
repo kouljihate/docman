@@ -13,12 +13,13 @@ RUN pip install --no-cache-dir --retries 5 --timeout 120 -r requirements.txt
 # Application code, plus the requests folder used by the request feature
 COPY backend ./backend
 COPY shared ./shared
+COPY services ./services
 COPY requests ./requests
 
 WORKDIR /app/backend
 
 # Keep in sync with VERSION in backend/config.py
-ARG APP_VERSION=3.34.0
+ARG APP_VERSION=3.35.0
 LABEL org.opencontainers.image.title="Document Manager" \
       org.opencontainers.image.version="${APP_VERSION}"
 

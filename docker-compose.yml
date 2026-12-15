@@ -43,8 +43,8 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-3.34.0}
-    image: document-manager:${APP_VERSION:-3.34.0}
+        APP_VERSION: ${APP_VERSION:-3.35.0}
+    image: document-manager:${APP_VERSION:-3.35.0}
     restart: unless-stopped
     depends_on:
       mongo:
@@ -78,8 +78,8 @@ services:
     build:
       context: .
       args:
-        APP_VERSION: ${APP_VERSION:-3.34.0}
-    image: document-manager:${APP_VERSION:-3.34.0}
+        APP_VERSION: ${APP_VERSION:-3.35.0}
+    image: document-manager:${APP_VERSION:-3.35.0}
     command: ["python", "outbox_relay.py"]
     restart: unless-stopped
     depends_on:
@@ -94,6 +94,28 @@ services:
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-super-secret-key-change-in-production}
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://docman:docman@rabbitmq:5672/%2F}
       OUTBOX_RELAY_INTERVAL: ${OUTBOX_RELAY_INTERVAL:-2}
+
+  # Notifications consumer (Phase 1 of the microservices plan): reads
+  # notifications.q with the idempotent handler and records each event once.
+  # Same image as the app, different command.
+  notifications:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-3.35.0}
+    image: document-manager:${APP_VERSION:-3.35.0}
+    command: ["python", "/app/services/notifications/worker.py"]
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+        required: false
+      rabbitmq:
+        condition: service_healthy
+        required: false
+    environment:
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/cse}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://docman:docman@rabbitmq:5672/%2F}
 
 volumes:
   mongo_data:

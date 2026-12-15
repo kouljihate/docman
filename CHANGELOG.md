@@ -4,6 +4,21 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.35.0] - 2026-12-15
+
+### Added
+- Phase 1 of the microservices plan: the first consumer service,
+  `services/notifications/worker.py`. It consumes `notifications.q` from
+  RabbitMQ through `idempotent_handler` and records each event once in the
+  `notification_events` collection (redelivered event ids are skipped; a
+  failing handler leaves the event unmarked so RabbitMQ can redeliver it).
+- `notifications` service in docker-compose.yml, built from the same image as
+  the app with its own command.
+
+### Changed
+- The Docker image copies `services/`; the monolith keeps every route and page
+  unchanged.
+
 ## [3.34.0] - 2026-11-27
 
 ### Added

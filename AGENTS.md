@@ -119,6 +119,11 @@ docker compose exec app python migrate_tenancy.py --main-admin admin
   and `tests/conftest.py`; the Docker image sets `PYTHONPATH=/app/shared`.
 - Consumers must be idempotent: use `idempotent_handler(db, consumer_name, fn)`
   so a redelivered `event_id` is skipped.
+- Phase 1 adds the first consumer service: `services/notifications/worker.py`
+  (the `notifications` service in docker-compose.yml). It consumes
+  `notifications.q` with `idempotent_handler` and records each event once in
+  the `notification_events` collection. The monolith still serves every route
+  and creates the in-app notifications itself.
 
 ## Layout
 

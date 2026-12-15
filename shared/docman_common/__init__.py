@@ -1,9 +1,8 @@
 """Shared building blocks for the Document Manager services.
 
-Phase 0 of the microservices plan: the event envelope and routing keys, the
-outbox helpers and the RabbitMQ client. The monolith imports this package; the
-future services will import the same package, so the contract stays in one
-place.
+The event envelope and routing keys, the outbox helpers and the RabbitMQ
+client. The monolith and the consumer services (Phase 1: the notifications
+service) import this package, so the contract stays in one place.
 """
 
 from .events import (
