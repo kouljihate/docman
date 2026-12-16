@@ -100,7 +100,7 @@ MODALS = {
         "element": "companyModal",
         "form": "companyForm",
         "title": "Create / edit company",
-        "purpose": "Main admin creates a tenant together with its first local admin, or edits an existing company's profile (the admin block is create-only).",
+        "purpose": "Main admin creates a tenant together with its first local admin and optional CSV bulk imports (employees, customers, tasks, services, templates), or edits an existing company's profile.",
     },
     "userModal": {
         "id": "MDL-USER-FORM",
@@ -292,11 +292,12 @@ PAGES = {
         "features": [
             "Company table with logo, legal identifiers, status and an affairs counter that links to that company's affairs",
             "Create company dialog (profile, ICE/RC/IF, contact, social links)",
+            "Optional bulk import during company creation: upload CSV files for employees, customers, tasks, services and templates, with a downloadable CSV template for each type",
             "Edit company profile and its local admin account (full name, username, email, password) from the circular action buttons of each row",
             "Activate / deactivate and delete a tenant",
         ],
         "modals": ["companyModal"],
-        "apis": ["GET /api/companies/", "POST /api/companies/", "PUT /api/companies/<id>", "DELETE /api/companies/<id>"],
+        "apis": ["GET /api/companies/", "POST /api/companies/", "POST /api/companies/<id>/bulk", "PUT /api/companies/<id>", "DELETE /api/companies/<id>"],
     },
     "users_page": {
         "id": "PG-USERS",

@@ -179,6 +179,36 @@
                     </div>
                     </div>
 
+                    <div id="companyBulkSection" class="mt-3">
+                        <h6 class="text-primary mb-2"><i class="bi bi-upload me-1"></i>{{ _('company_bulk_title') }}</h6>
+                        <p class="small text-muted mb-2">{{ _('company_bulk_hint') }}</p>
+                        <div class="row g-2">
+                            {% for kind, label_key in [('employees', 'employee'), ('customers', 'customers'), ('tasks', 'tasks'), ('services', 'services'), ('templates', 'templates')] %}
+                            <div class="col-md-6">
+                                <div class="border rounded p-2 h-100">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="fw-semibold flex-fill">{{ _(label_key) }}</span>
+                                        <span class="badge rounded-pill text-bg-success d-none" id="companyBulkCount-{{ kind }}"></span>
+                                        <label class="btn btn-sm btn-outline-primary mb-0">
+                                            <i class="bi bi-upload me-1"></i>{{ _('upload') }}
+                                            <input type="file" accept=".csv,text/csv" hidden id="companyBulkFile-{{ kind }}"
+                                                   onchange="handleCompanyBulkFile('{{ kind }}', event)">
+                                        </label>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                                onclick="downloadCompanyBulkTemplate('{{ kind }}')"
+                                                title="{{ _('bulk_download_template') }}">
+                                            <i class="bi bi-download"></i>
+                                        </button>
+                                    </div>
+                                    <div class="form-text">{{ _('company_bulk_' ~ kind ~ '_note') }}</div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        <div id="companyBulkError" class="alert alert-danger d-none mt-2"></div>
+                        <div id="companyBulkResults" class="d-none mt-3"></div>
+                    </div>
+
                     <div id="companyError" class="alert alert-danger d-none mt-3"></div>
                 </div>
                 <div class="modal-footer">
@@ -295,6 +325,16 @@ function renderCompaniesPager(data) {
 const COMPANY_FIELDS = ['company_name', 'code', 'slogan', 'legal_form', 'ice', 'rc', 'tax_id',
     'patente', 'cnss', 'capital', 'address', 'city', 'region', 'postal_code', 'country',
     'email', 'phone', 'website'];
+// Bulk import types, in submission order (tasks before services, services before templates).
+const COMPANY_BULK_TYPES = ['employees', 'customers', 'tasks', 'services', 'templates'];
+const COMPANY_BULK_LABELS = {
+    employees: '{{ _('employee') }}',
+    customers: '{{ _('customers') }}',
+    tasks: '{{ _('tasks') }}',
+    services: '{{ _('services') }}',
+    templates: '{{ _('templates') }}',
+};
+const companyBulkRows = { employees: [], customers: [], tasks: [], services: [], templates: [] };
 // null when creating, the company id when editing an existing tenant.
 let editingCompanyId = null;
 
@@ -310,6 +350,23 @@ function resetCompanyForm() {
     preview.src = '';
     preview.classList.add('d-none');
     document.getElementById('companyError').classList.add('d-none');
+    COMPANY_BULK_TYPES.forEach(function (kind) {
+        companyBulkRows[kind] = [];
+        const file = document.getElementById('companyBulkFile-' + kind);
+        if (file) file.value = '';
+        const badge = document.getElementById('companyBulkCount-' + kind);
+        if (badge) {
+            badge.textContent = '';
+            badge.classList.add('d-none');
+        }
+    });
+    document.getElementById('companyBulkError').classList.add('d-none');
+    const bulkResults = document.getElementById('companyBulkResults');
+    bulkResults.classList.add('d-none');
+    bulkResults.innerHTML = '';
+    const submitBtn = document.getElementById('companySubmitBtn');
+    submitBtn.disabled = false;
+    submitBtn.textContent = '{{ _('save') }}';
 }
 
 function openCompanyModal() {
@@ -318,6 +375,7 @@ function openCompanyModal() {
     document.getElementById('companyModalTitle').textContent = '{{ _('create_company') }}';
     document.getElementById('companyAdminSection').classList.remove('d-none');
     document.getElementById('adminPasswordHint').classList.add('d-none');
+    document.getElementById('companyBulkSection').classList.remove('d-none');
     new bootstrap.Modal(document.getElementById('companyModal')).show();
 }
 
@@ -348,6 +406,7 @@ async function editCompany(id) {
     form.admin_email.value = (admin && admin.email) || '';
     form.admin_password.value = '';
     document.getElementById('companyAdminSection').classList.remove('d-none');
+    document.getElementById('companyBulkSection').classList.add('d-none');
     document.getElementById('adminPasswordHint').classList.toggle('d-none', !admin);
     document.getElementById('companyModalTitle').textContent = '{{ _('edit_company') }}';
     new bootstrap.Modal(document.getElementById('companyModal')).show();
@@ -396,6 +455,10 @@ async function saveCompany(e) {
     payload.admin_email = form.admin_email.value.trim() || null;
     payload.admin_password = form.admin_password.value || null;
 
+    const bulkPayloads = COMPANY_BULK_TYPES
+        .map(kind => ({ kind: kind, items: companyBulkRows[kind] }))
+        .filter(entry => entry.items.length);
+
     let data;
     if (editingCompanyId) {
         data = await apiRequest(`/companies/${editingCompanyId}`, {
@@ -412,11 +475,194 @@ async function saveCompany(e) {
         errorEl.classList.remove('d-none');
         return false;
     }
+
+    if (!editingCompanyId && bulkPayloads.length) {
+        await runCompanyBulkImport(data._id, bulkPayloads);
+        return false;
+    }
+
     bootstrap.Modal.getInstance(document.getElementById('companyModal')).hide();
     showToast('{{ _('settings_saved') }}');
     editingCompanyId = null;
     loadCompanies();
     return false;
+}
+
+// ── Bulk import during company creation ─────────────────
+
+function companyEscapeHtml(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function parseCompanyCSV(text) {
+    text = String(text || '').replace(/^\uFEFF/, '');
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (inQuotes) {
+            if (ch === '"') {
+                if (text[i + 1] === '"') { field += '"'; i++; }
+                else inQuotes = false;
+            } else {
+                field += ch;
+            }
+        } else if (ch === '"') {
+            inQuotes = true;
+        } else if (ch === ',') {
+            row.push(field);
+            field = '';
+        } else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && text[i + 1] === '\n') i++;
+            row.push(field);
+            field = '';
+            rows.push(row);
+            row = [];
+        } else {
+            field += ch;
+        }
+    }
+    if (field.length || row.length) {
+        row.push(field);
+        rows.push(row);
+    }
+    const nonEmpty = rows.filter(r => r.some(c => String(c).trim() !== ''));
+    if (nonEmpty.length < 2) return [];
+    const headers = nonEmpty[0].map(h => String(h).trim().toLowerCase());
+    return nonEmpty.slice(1).map(r => {
+        const obj = {};
+        headers.forEach((h, idx) => {
+            if (!h) return;
+            const value = String(r[idx] == null ? '' : r[idx]).trim();
+            if (value) obj[h] = value;
+        });
+        return obj;
+    }).filter(obj => Object.keys(obj).length);
+}
+
+function handleCompanyBulkFile(kind, event) {
+    const file = event.target.files[0];
+    const errorEl = document.getElementById('companyBulkError');
+    errorEl.classList.add('d-none');
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function (evt) {
+        const rows = parseCompanyCSV(evt.target.result || '');
+        companyBulkRows[kind] = rows;
+        const badge = document.getElementById('companyBulkCount-' + kind);
+        if (rows.length) {
+            badge.textContent = rows.length + ' {{ _('company_bulk_rows') }}';
+            badge.classList.remove('d-none');
+            return;
+        }
+        badge.textContent = '';
+        badge.classList.add('d-none');
+        errorEl.textContent = file.name + ': CSV must have a header row and at least one data row';
+        errorEl.classList.remove('d-none');
+        event.target.value = '';
+    };
+    reader.readAsText(file);
+}
+
+const COMPANY_BULK_TEMPLATES = {
+    employees: {
+        headers: ['username', 'email', 'full_name', 'password', 'phone'],
+        sample: ['karim.bennani', 'karim@example.com', 'Karim Bennani', 'looklook', '+212 600 000001'],
+    },
+    customers: {
+        headers: ['username', 'email', 'full_name', 'password', 'phone', 'cin'],
+        sample: ['john_doe', 'john@example.com', 'John Doe', 'customer123', '+212 600 000002', 'AB123456'],
+    },
+    tasks: {
+        headers: ['title', 'description', 'status', 'assigned_to'],
+        sample: ['Review contract', 'Check every clause of the contract', 'pending', 'karim.bennani'],
+    },
+    services: {
+        headers: ['name', 'description', 'price', 'tasks'],
+        sample: ['Legal advice', 'Contract review service', '1500', 'Review contract'],
+    },
+    templates: {
+        headers: ['language_pair', 'name_ar', 'name_fr', 'name_en', 'description_ar', 'description_fr', 'description_en', 'content_ar', 'content_fr', 'content_en', 'service'],
+        sample: ['ar-fr', 'عقد كراء', 'Contrat de location', '', 'عقد كراء سكني', "Contrat de location d'habitation", '', 'نص العقد', 'Texte du contrat', '', 'Legal advice'],
+    },
+};
+
+function downloadCompanyBulkTemplate(kind) {
+    const tpl = COMPANY_BULK_TEMPLATES[kind];
+    if (!tpl) return;
+    const escapeCell = function (value) {
+        const text = String(value == null ? '' : value);
+        return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    };
+    const csv = '\uFEFF' + [tpl.headers, tpl.sample]
+        .map(row => row.map(escapeCell).join(','))
+        .join('\r\n') + '\r\n';
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'company_' + kind + '_template.csv';
+    a.click();
+}
+
+function renderCompanyBulkResults(results) {
+    const el = document.getElementById('companyBulkResults');
+    const rows = results.map(function (entry) {
+        const data = entry.data || {};
+        const skipped = data.skipped || [];
+        const errors = data.errors || [];
+        const label = COMPANY_BULK_LABELS[entry.kind] || entry.kind;
+        const details = [];
+        if (errors.length) {
+            details.push('<div class="small text-danger mt-1"><strong>{{ _('bulk_errors') }}:</strong><ul class="mb-0">' +
+                errors.map(e => `<li>Row ${e.row}: ${companyEscapeHtml(e.reason)}</li>`).join('') + '</ul></div>');
+        }
+        if (skipped.length) {
+            details.push('<div class="small text-warning-emphasis mt-1"><strong>{{ _('bulk_skipped') }}:</strong><ul class="mb-0">' +
+                skipped.map(s => `<li>Row ${s.row}: ${companyEscapeHtml(s.reason)} (${companyEscapeHtml(s.label)})</li>`).join('') + '</ul></div>');
+        }
+        return `<div class="border rounded p-2 mb-2">` +
+            `<div class="d-flex gap-2 flex-wrap align-items-center">` +
+            `<span class="fw-semibold flex-fill">${companyEscapeHtml(label)}</span>` +
+            `<span class="badge text-bg-success">{{ _('bulk_created') }}: ${data.created || 0}</span>` +
+            `<span class="badge text-bg-warning">{{ _('bulk_skipped') }}: ${skipped.length}</span>` +
+            `<span class="badge text-bg-danger">{{ _('bulk_errors') }}: ${errors.length}</span>` +
+            `</div>${details.join('')}</div>`;
+    }).join('');
+    el.innerHTML = `<h6 class="text-primary mb-2"><i class="bi bi-check2-circle me-1"></i>{{ _('company_bulk_results') }}</h6>${rows}`;
+    el.classList.remove('d-none');
+}
+
+async function runCompanyBulkImport(companyId, payloads) {
+    const btn = document.getElementById('companySubmitBtn');
+    const resultsEl = document.getElementById('companyBulkResults');
+    btn.disabled = true;
+    btn.textContent = '{{ _('company_bulk_creating') }}';
+    resultsEl.innerHTML = '<div class="text-center"><div class="spinner-border"></div><p class="mt-2 mb-0">{{ _('loading') }}</p></div>';
+    resultsEl.classList.remove('d-none');
+
+    const results = [];
+    for (const entry of payloads) {
+        const data = await apiRequest(`/companies/${companyId}/bulk`, {
+            method: 'POST',
+            body: JSON.stringify({ type: entry.kind, items: entry.items }),
+        });
+        results.push({ kind: entry.kind, data: data || { errors: [{ row: '-', reason: '{{ _('error_occurred') }}' }] } });
+    }
+
+    editingCompanyId = companyId;
+    document.getElementById('companyModalTitle').textContent = '{{ _('company_bulk_done') }}';
+    document.getElementById('companyAdminSection').classList.add('d-none');
+    document.getElementById('companyBulkSection').classList.add('d-none');
+    document.getElementById('companyError').classList.add('d-none');
+    btn.textContent = '{{ _('company_bulk_done') }}';
+    btn.disabled = true;
+    renderCompanyBulkResults(results);
+    showToast('{{ _('company_bulk_done') }}');
+    loadCompanies();
 }
 
 async function toggleCompany(id, active) {

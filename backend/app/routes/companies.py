@@ -7,6 +7,7 @@ from bson import ObjectId
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
+from app.bulk_import import IMPORT_TYPES, IMPORTERS, MAX_BULK_ITEMS
 from app.data_model import COMPANY_OWNED_COLLECTIONS
 from app.database import get_db
 from app.models.company import (
@@ -24,6 +25,7 @@ from app.tenancy import (
     current_user_id,
     main_admin_required,
     role_required,
+    to_object_id,
 )
 
 companies_bp = Blueprint("companies", __name__, url_prefix="/api/companies")
@@ -307,6 +309,48 @@ def create_company():
     if admin_created:
         response["admin"] = admin_created
     return jsonify(response), 201
+
+
+@companies_bp.route("/<company_id>/bulk", methods=["POST"])
+@jwt_required()
+@main_admin_required
+def bulk_import_company(company_id):
+    """Import employees, customers, tasks, services or templates for one company.
+
+    Body: ``{"type": "employees|customers|tasks|services|templates", "items": [...]}``.
+    The main admin first creates the company, then posts one batch per type.
+    """
+    db = get_db()
+    company_oid = to_object_id(company_id)
+    company = db.companies.find_one({"_id": company_oid}) if company_oid else None
+    if not company:
+        return jsonify({"error": "Company not found"}), 404
+
+    body = request.get_json(silent=True) or {}
+    kind = (body.get("type") or "").strip().lower()
+    if kind not in IMPORTERS:
+        return (
+            jsonify({"error": f"type must be one of: {', '.join(IMPORT_TYPES)}"}),
+            400,
+        )
+    items = body.get("items")
+    if not isinstance(items, list):
+        return jsonify({"error": "Expected items as a JSON array"}), 400
+    if len(items) > MAX_BULK_ITEMS:
+        return jsonify({"error": f"Maximum {MAX_BULK_ITEMS} rows per bulk import"}), 400
+
+    results = IMPORTERS[kind](
+        db, company["_id"], items, current_user_id(), datetime.now(timezone.utc)
+    )
+    AuditService.log(
+        action="create",
+        entity_type="company_bulk",
+        entity_id=kind,
+        performed_by=current_user_id(),
+        description=f"{results['created']} {kind} imported into company '{company.get('company_name')}'",
+        company_id=company["_id"],
+    )
+    return jsonify({"type": kind, **results}), 201
 
 
 @companies_bp.route("/current", methods=["GET"])

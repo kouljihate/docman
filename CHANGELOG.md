@@ -4,6 +4,21 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.40.0] - 2026-12-16
+
+### Added
+- Bulk import in the Create Company form: the main admin can upload CSV files
+  for the new company's employees, customers, tasks, services and templates
+  before saving, with a downloadable CSV template and column hints for each
+  type.
+- `POST /api/companies/<id>/bulk` (main admin): runs one batch per type and
+  returns `created`, `skipped` (rows already present) and `errors` (rows with a
+  reason). All records are stamped with the company's `company_id`.
+- Bulk links stay inside the company: tasks can be assigned to an employee by
+  username, services link tasks by title (`;` separated), templates link a
+  service by name or id and accept `name_ar/name_fr/name_en` (and
+  `description_*`, `content_*`) columns for dual-language templates.
+
 ## [3.39.0] - 2026-12-16
 
 ### Added
