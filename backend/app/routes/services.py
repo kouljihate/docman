@@ -25,6 +25,26 @@ from app.utils.localize import localize_service
 services_bp = Blueprint("services", __name__, url_prefix="/api/services")
 
 
+def _valid_task_ids(db, task_ids, company_id):
+    """Return the Task ObjectIds when every id is a task of `company_id`.
+
+    Returns None when an id is invalid or belongs to another company, so a
+    service never references a task from a different tenant.
+    """
+    ids = []
+    for raw in task_ids or []:
+        oid = to_object_id(raw)
+        if oid is None:
+            return None
+        ids.append(oid)
+    if len(set(ids)) != len(ids):
+        return None
+    if not ids:
+        return []
+    found = db.tasks.count_documents({"_id": {"$in": ids}, "company_id": company_id})
+    return ids if found == len(ids) else None
+
+
 def _update_task_assignments(service_id, task_ids, performed_by):
     """Assign/unassign tasks to/from a service, inside the caller's company."""
     db = get_db()
@@ -93,9 +113,13 @@ def create_service():
     except Exception as exc:
         return jsonify({"error": str(exc)}), 400
 
+    valid_ids = _valid_task_ids(db, task_ids, current_company_id())
+    if valid_ids is None:
+        return jsonify({"error": "One or more tasks were not found in your company"}), 404
+
     now = datetime.now(timezone.utc)
     service_dict = service_data.model_dump()
-    service_dict["task_ids"] = [ObjectId(tid) for tid in task_ids]
+    service_dict["task_ids"] = valid_ids
     service_dict["company_id"] = current_company_id()
     service_dict["created_at"] = now
     service_dict["updated_at"] = now
@@ -165,6 +189,11 @@ def update_service(service_id):
     old = db.services.find_one(company_scope({"_id": to_object_id(service_id)}))
     if not old:
         return jsonify({"error": "Service not found"}), 404
+
+    if task_ids is not None:
+        valid_ids = _valid_task_ids(db, task_ids, old.get("company_id"))
+        if valid_ids is None:
+            return jsonify({"error": "One or more tasks were not found in your company"}), 404
 
     update_dict["updated_at"] = datetime.now(timezone.utc)
     if update_dict:

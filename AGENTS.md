@@ -137,6 +137,22 @@ Every tenant collection carries `company_id`; API queries must use
 `company_scope()` from `app/tenancy.py` and mutations must stamp `company_id`
 (via `tenant_fields()`), otherwise data leaks across companies.
 
+Company data model (`backend/app/data_model.py`), each company owns its own
+data:
+
+```
+company
+  ├── customers  (users with role `customer` and `company_id`)
+  ├── templates  (document templates, `/api/templates`)
+  ├── services   (service catalogue, `/api/services`)
+  └── tasks      (tasks, `/api/tasks`)
+```
+
+Customers, templates, services and tasks are always linked by `company_id`.
+A service may only reference tasks of its own company, and a template may only
+reference a service of its own company. Deleting a company deletes every
+collection listed in `COMPANY_OWNED_COLLECTIONS` for that company.
+
 After upgrading an existing database run:
 
 ```bash

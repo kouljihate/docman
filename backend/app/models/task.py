@@ -18,6 +18,7 @@ class TaskUpdate(BaseModel):
 
 class TaskResponse(BaseModel):
     id: str = Field(alias="_id")
+    company_id: Optional[str] = None
     title: str
     description: Optional[str] = None
     created_by: str
@@ -31,7 +32,7 @@ class TaskResponse(BaseModel):
     @classmethod
     def convert_object_id(cls, data):
         if isinstance(data, dict):
-            for key in ("_id", "created_by", "service_id", "assigned_to"):
+            for key in ("_id", "company_id", "created_by", "service_id", "assigned_to"):
                 if key in data and isinstance(data[key], ObjectId):
                     data[key] = str(data[key])
         return data

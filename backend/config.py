@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings
 from typing import Optional
 
 
-VERSION = "3.37.4"
+VERSION = "3.38.0"
 
 # Password handed to bootstrapped and seeded accounts when none is given.
 DEFAULT_PASSWORD = "looklook"

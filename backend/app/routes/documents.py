@@ -182,7 +182,10 @@ def upload_document():
     safe_name = secure_filename(file.filename)
     stored_name = f"{ts}_{safe_name}"
 
-    folder_path = os.path.join(DOCUMENTS_DIR, customer_id, service_id)
+    company_id = current_company_id()
+    if company_id is None:
+        return jsonify({"error": "Company is required"}), 403
+    folder_path = os.path.join(DOCUMENTS_DIR, str(company_id), customer_id, service_id)
     os.makedirs(folder_path, exist_ok=True)
     stored_path = os.path.join(folder_path, stored_name)
 
@@ -197,7 +200,7 @@ def upload_document():
         "mime_type": "application/pdf",
         "description": description,
         "uploaded_by": ObjectId(admin_id),
-        "company_id": current_company_id(),
+        "company_id": company_id,
         "created_at": now,
         "updated_at": now,
     }

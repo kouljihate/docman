@@ -7,6 +7,7 @@ from bson import ObjectId
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
+from app.data_model import COMPANY_OWNED_COLLECTIONS
 from app.database import get_db
 from app.models.company import (
     CompanyAdminCreate,
@@ -45,6 +46,8 @@ COUNT_KEYS = (
     "customers_count",
     "affairs_count",
     "documents_count",
+    "templates_count",
+    "services_count",
     "tasks_count",
 )
 
@@ -82,7 +85,7 @@ def _company_counts(db, company_ids):
                     "as": f"tenant_{collection}",
                 }
             }
-            for collection in ("users", "affairs", "documents", "tasks")
+            for collection in ("users", "affairs", "documents", "templates", "services", "tasks")
         ],
         {
             "$project": {
@@ -91,6 +94,8 @@ def _company_counts(db, company_ids):
                 "customers_count": users_with_role(CUSTOMER),
                 "affairs_count": {"$size": "$tenant_affairs"},
                 "documents_count": {"$size": "$tenant_documents"},
+                "templates_count": {"$size": "$tenant_templates"},
+                "services_count": {"$size": "$tenant_services"},
                 "tasks_count": {"$size": "$tenant_tasks"},
             }
         },
@@ -457,9 +462,8 @@ def delete_company(company_id):
     if not company:
         return jsonify({"error": "Company not found"}), 404
 
-    for collection in ("documents", "tasks", "activities", "affairs", "services", "notifications", "requests", "audit_logs"):
+    for collection in COMPANY_OWNED_COLLECTIONS:
         db[collection].delete_many({"company_id": company["_id"]})
-    db.users.delete_many({"company_id": company["_id"]})
     db.companies.delete_one({"_id": company["_id"]})
 
     AuditService.log(

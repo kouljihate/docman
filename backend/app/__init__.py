@@ -115,6 +115,7 @@ def create_app():
     from app.routes.requests import requests_bp
     from app.routes.services import services_bp
     from app.routes.tasks import tasks_bp
+    from app.routes.templates import templates_bp
     from app.routes.users import users_bp
 
     for blueprint in (
@@ -124,6 +125,7 @@ def create_app():
         affairs_bp,
         services_bp,
         tasks_bp,
+        templates_bp,
         dashboard_bp,
         reports_bp,
         audit_bp,

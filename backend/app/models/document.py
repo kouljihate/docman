@@ -16,6 +16,7 @@ class DocumentUpdate(BaseModel):
 
 class DocumentResponse(BaseModel):
     id: str = Field(alias="_id")
+    company_id: Optional[str] = None
     customer_id: str
     service_id: str
     service_name: Optional[str] = None
@@ -37,7 +38,7 @@ class DocumentResponse(BaseModel):
     def from_mongo(cls, doc: dict) -> "DocumentResponse":
         if "_id" in doc and isinstance(doc["_id"], ObjectId):
             doc["_id"] = str(doc["_id"])
-        for key in ("customer_id", "service_id", "uploaded_by"):
+        for key in ("company_id", "customer_id", "service_id", "uploaded_by"):
             if key in doc and isinstance(doc[key], ObjectId):
                 doc[key] = str(doc[key])
         return cls(**doc)

@@ -247,7 +247,12 @@ def delete_customer(customer_id):
     if not customer:
         return jsonify({"error": "Customer not found"}), 404
 
-    affairs = list(db.affairs.find({"customer_id": customer["_id"]}))
+    company_id = customer.get("company_id")
+    affairs = list(db.affairs.find({"customer_id": customer["_id"], "company_id": company_id}))
+    affair_ids = [affair["_id"] for affair in affairs]
+    if affair_ids:
+        db.tasks.delete_many({"affair_id": {"$in": affair_ids}, "company_id": company_id})
+        db.activities.delete_many({"affair_id": {"$in": affair_ids}, "company_id": company_id})
     for affair in affairs:
         AuditService.log(
             action="delete",
@@ -256,8 +261,9 @@ def delete_customer(customer_id):
             performed_by=current_user_id(),
             description=f"Affair '{affair.get('name')}' deleted (customer cascade)",
         )
-    db.affairs.delete_many({"customer_id": customer["_id"]})
-    db.documents.delete_many({"customer_id": customer["_id"]})
+    db.affairs.delete_many({"customer_id": customer["_id"], "company_id": company_id})
+    db.documents.delete_many({"customer_id": customer["_id"], "company_id": company_id})
+    db.payments.delete_many({"customer_id": customer["_id"], "company_id": company_id})
     db.users.delete_one({"_id": customer["_id"]})
 
     AuditService.log(

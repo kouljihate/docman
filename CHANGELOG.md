@@ -4,6 +4,26 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.38.0] - 2026-12-16
+
+### Added
+- Company data model (`backend/app/data_model.py`): every company owns its
+  customers, document templates, services and tasks through `company_id`.
+- Document templates API (`/api/templates`) scoped to the caller's company
+  (list, create, update, delete). The main admin reads one company at a time.
+- Company list and detail counters now include templates and services, and
+  deleting a company removes its templates and payments too.
+
+### Changed
+- Service and task responses expose `company_id`; document responses expose
+  `company_id` and uploaded files are stored under `documents/<company>/...`.
+
+### Fixed
+- A service can no longer link a task from another company, and a template can
+  no longer link a service from another company.
+- Deleting a customer now removes their affairs, activities, tasks, documents
+  and payments only inside the customer's own company.
+
 ## [3.37.4] - 2026-12-15
 
 ### Fixed

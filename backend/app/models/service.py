@@ -20,6 +20,7 @@ class ServiceUpdate(BaseModel):
 
 class ServiceResponse(BaseModel):
     id: str = Field(alias="_id")
+    company_id: Optional[str] = None
     name: str
     description: Optional[str] = None
     price: Optional[float] = None
@@ -34,6 +35,8 @@ class ServiceResponse(BaseModel):
         if isinstance(data, dict):
             if "_id" in data and isinstance(data["_id"], ObjectId):
                 data["_id"] = str(data["_id"])
+            if "company_id" in data and isinstance(data["company_id"], ObjectId):
+                data["company_id"] = str(data["company_id"])
             if "task_ids" in data and data["task_ids"]:
                 data["task_ids"] = [
                     str(t) if isinstance(t, ObjectId) else t
