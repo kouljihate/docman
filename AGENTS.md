@@ -153,6 +153,14 @@ A service may only reference tasks of its own company, and a template may only
 reference a service of its own company. Deleting a company deletes every
 collection listed in `COMPANY_OWNED_COLLECTIONS` for that company.
 
+Document templates are dual-language: Arabic/French (`ar-fr`) or
+Arabic/English (`ar-en`), chosen with `language_pair`. A dual-language
+template stores `name_i18n`, `description_i18n` and `content_i18n` maps that
+must hold both languages of its pair; the base `name`/`description`/`content`
+fields hold Arabic. Responses follow the request language
+(`?lang=ar|fr|en` or the `lang` cookie) through `localize_template()`, with
+Arabic as the fallback.
+
 After upgrading an existing database run:
 
 ```bash

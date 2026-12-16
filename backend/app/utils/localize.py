@@ -14,6 +14,13 @@ SOURCE_LANG = "fr"
 
 TASK_FIELDS = {"title": "title_i18n", "description": "description_i18n"}
 SERVICE_FIELDS = {"name": "name_i18n"}
+# Templates store Arabic in the base fields when they carry dual-language
+# maps, so every language looks up its own value instead of skipping French.
+TEMPLATE_FIELDS = {
+    "name": "name_i18n",
+    "description": "description_i18n",
+    "content": "content_i18n",
+}
 
 
 def current_lang():
@@ -44,3 +51,21 @@ def localize_task(task, lang=None):
 
 def localize_service(service, lang=None):
     return localize_doc(service, SERVICE_FIELDS, lang)
+
+
+def localize_template(template, lang=None):
+    """Return the template's text in the request language.
+
+    Dual-language templates keep both languages in ``*_i18n`` maps; the base
+    fields hold Arabic. When the request language is not in the map, the base
+    value stays as the fallback.
+    """
+    if not template:
+        return template
+    lang = lang or current_lang()
+    localized = dict(template)
+    for field, i18n_field in TEMPLATE_FIELDS.items():
+        value = (template.get(i18n_field) or {}).get(lang)
+        if value:
+            localized[field] = value
+    return localized

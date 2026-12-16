@@ -4,6 +4,19 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.39.0] - 2026-12-16
+
+### Added
+- Dual-language document templates: Arabic/French (`ar-fr`) and
+  Arabic/English (`ar-en`). A template stores `language_pair` and
+  `name_i18n` / `description_i18n` / `content_i18n` maps with both languages;
+  responses return the text in the interface language, with Arabic as fallback.
+  The list endpoint accepts a `language_pair` filter.
+
+### Changed
+- Template names, descriptions and contents are localized per request
+  language; the base fields hold Arabic for dual-language templates.
+
 ## [3.38.0] - 2026-12-16
 
 ### Added

@@ -77,3 +77,75 @@ def test_main_admin_reads_one_company_templates_at_a_time(
     assert client.get("/api/templates/").status_code == 400
     rows = client.get(f"/api/templates/?company_id={acme['_id']}").get_json()
     assert [row["name"] for row in rows] == ["Acme tpl"]
+
+
+def test_dual_language_template_ar_fr_and_ar_en(
+    client, db, make_token, make_user, make_company
+):
+    acme = make_company("Acme", "acme")
+    admin = make_user("local_admin", "acme-admin", acme["_id"])
+    _login(client, make_token, admin)
+
+    ar_fr = client.post(
+        "/api/templates/",
+        json={
+            "language_pair": "ar-fr",
+            "name_i18n": {"ar": "عقد إيجار", "fr": "Contrat de bail"},
+            "content_i18n": {"ar": "نص عربي", "fr": "Texte français"},
+        },
+    )
+    assert ar_fr.status_code == 201
+    fr_body = ar_fr.get_json()
+    assert fr_body["language_pair"] == "ar-fr"
+    assert fr_body["name_i18n"] == {"ar": "عقد إيجار", "fr": "Contrat de bail"}
+    assert fr_body["name"] == "عقد إيجار"  # base field holds Arabic
+
+    # The response follows the interface language.
+    fr_view = client.get(f"/api/templates/{fr_body['_id']}?lang=fr").get_json()
+    assert fr_view["name"] == "Contrat de bail"
+    assert fr_view["content"] == "Texte français"
+    ar_view = client.get(f"/api/templates/{fr_body['_id']}?lang=ar").get_json()
+    assert ar_view["name"] == "عقد إيجار"
+
+    ar_en = client.post(
+        "/api/templates/",
+        json={
+            "language_pair": "ar-en",
+            "name_i18n": {"ar": "فاتورة", "en": "Invoice"},
+        },
+    )
+    assert ar_en.status_code == 201
+    en_view = client.get(f"/api/templates/{ar_en.get_json()['_id']}?lang=en").get_json()
+    assert en_view["name"] == "Invoice"
+
+    # Both languages of the pair are required, and a language outside the
+    # pair is rejected.
+    missing = client.post(
+        "/api/templates/",
+        json={"language_pair": "ar-en", "name_i18n": {"ar": "فقط عربية"}},
+    )
+    assert missing.status_code == 400
+    wrong_lang = client.post(
+        "/api/templates/",
+        json={
+            "language_pair": "ar-en",
+            "name_i18n": {"ar": "عربي", "fr": "Français"},
+        },
+    )
+    assert wrong_lang.status_code == 400
+
+    # Updating to a new pair requires translations for the new pair.
+    bad_update = client.put(
+        f"/api/templates/{fr_body['_id']}", json={"language_pair": "ar-en"}
+    )
+    assert bad_update.status_code == 400
+    good_update = client.put(
+        f"/api/templates/{fr_body['_id']}",
+        json={
+            "language_pair": "ar-en",
+            "name_i18n": {"ar": "عقد إيجار", "en": "Lease contract"},
+            "content_i18n": {"ar": "نص عربي", "en": "English text"},
+        },
+    )
+    assert good_update.status_code == 200
+    assert client.get(f"/api/templates/{fr_body['_id']}?lang=en").get_json()["name"] == "Lease contract"

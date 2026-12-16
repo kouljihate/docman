@@ -4,7 +4,13 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import jwt_required
 
 from app.database import get_db
-from app.models.template import TemplateCreate, TemplateResponse, TemplateUpdate
+from app.models.template import (
+    PAIR_LANGS,
+    TemplateCreate,
+    TemplateResponse,
+    TemplateUpdate,
+    normalize_i18n,
+)
 from app.services.audit_service import AuditService
 from app.tenancy import (
     MAIN_ADMIN,
@@ -19,8 +25,16 @@ from app.tenancy import (
     role_required,
     to_object_id,
 )
+from app.utils.localize import localize_template
 
 templates_bp = Blueprint("templates", __name__, url_prefix="/api/templates")
+
+I18N_FIELDS = ("name_i18n", "description_i18n", "content_i18n")
+BASE_FOR_I18N = {
+    "name_i18n": "name",
+    "description_i18n": "description",
+    "content_i18n": "content",
+}
 
 
 def _service_id_for(db, raw, company_id):
@@ -38,6 +52,10 @@ def _service_id_for(db, raw, company_id):
     if not service:
         return None, "Service not found"
     return service_oid, None
+
+
+def _payload(template):
+    return TemplateResponse(**localize_template(template)).model_dump(by_alias=True)
 
 
 @templates_bp.route("/", methods=["POST"])
@@ -74,7 +92,7 @@ def create_template():
         description=f"Document template '{template_data.name}' created",
     )
 
-    return jsonify(TemplateResponse(**template_dict).model_dump(by_alias=True)), 201
+    return jsonify(_payload(template_dict)), 201
 
 
 @templates_bp.route("/", methods=["GET"])
@@ -93,9 +111,12 @@ def list_templates():
     service_id = request.args.get("service_id")
     if service_id:
         query["service_id"] = to_object_id(service_id)
+    language_pair = request.args.get("language_pair")
+    if language_pair:
+        query["language_pair"] = language_pair
 
     templates = list(db.templates.find(query).sort("name", 1))
-    return jsonify([TemplateResponse(**t).model_dump(by_alias=True) for t in templates]), 200
+    return jsonify([_payload(t) for t in templates]), 200
 
 
 @templates_bp.route("/<template_id>", methods=["GET"])
@@ -106,7 +127,7 @@ def get_template(template_id):
     template = db.templates.find_one(company_scope({"_id": to_object_id(template_id)}))
     if not template:
         return jsonify({"error": "Template not found"}), 404
-    return jsonify(TemplateResponse(**template).model_dump(by_alias=True)), 200
+    return jsonify(_payload(template)), 200
 
 
 @templates_bp.route("/<template_id>", methods=["PUT"])
@@ -133,6 +154,23 @@ def update_template(template_id):
             return jsonify({"error": error}), 404
         update_dict["service_id"] = service_oid if data.get("service_id") else None
 
+    pair = update_dict.get("language_pair") or old.get("language_pair", "ar-fr")
+    # Validate the resulting dual-language maps against the (possibly new)
+    # language pair. A pair change needs the matching translations.
+    if pair not in PAIR_LANGS:
+        return jsonify({"error": "language_pair must be ar-fr or ar-en"}), 400
+    for i18n_field in I18N_FIELDS:
+        raw = update_dict.get(i18n_field)
+        if raw is None and "language_pair" in update_dict:
+            raw = old.get(i18n_field)
+        if raw is not None:
+            try:
+                update_dict[i18n_field] = normalize_i18n(raw, pair, i18n_field)
+            except ValueError as exc:
+                return jsonify({"error": str(exc)}), 400
+            # Arabic stays in the base field so fallbacks always work.
+            update_dict[BASE_FOR_I18N[i18n_field]] = update_dict[i18n_field]["ar"]
+
     if not update_dict:
         return jsonify({"error": "No fields to update"}), 400
 
@@ -148,7 +186,7 @@ def update_template(template_id):
     )
 
     updated = db.templates.find_one({"_id": old["_id"]})
-    return jsonify(TemplateResponse(**updated).model_dump(by_alias=True)), 200
+    return jsonify(_payload(updated)), 200
 
 
 @templates_bp.route("/<template_id>", methods=["DELETE"])
