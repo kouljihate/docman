@@ -4,6 +4,14 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.41.0] - 2026-12-16
+
+### Added
+- Company bulk import accepts JSON as well as CSV: each of the five type
+  inputs takes `.csv` or `.json` files (a JSON array of objects, or
+  `{"<type>": [...]}`), and a **JSON** template button downloads a sample JSON
+  file next to the CSV template.
+
 ## [3.40.0] - 2026-12-16
 
 ### Added

@@ -170,6 +170,29 @@ def test_bulk_import_does_not_link_records_of_another_company(client, db, make_t
     assert "Service not found" in template_import.get_json()["errors"][0]["reason"]
 
 
+def test_bulk_import_accepts_json_items(client, db, make_token, make_user):
+    root = _main_admin(make_user)
+    _login(client, make_token, root)
+    company = _create_company(client, "Jsonco")
+    response = client.post(
+        f"/api/companies/{company['_id']}/bulk",
+        json={
+            "type": "templates",
+            "items": [
+                {
+                    "language_pair": "ar-en",
+                    "name_i18n": {"ar": "فاتورة", "en": "Invoice"},
+                    "content_i18n": {"ar": "محتوى", "en": "Content"},
+                }
+            ],
+        },
+    )
+    assert response.status_code == 201
+    assert response.get_json()["created"] == 1
+    template = db.templates.find_one({"company_id": db.companies.find_one({"company_name": "Jsonco"})["_id"]})
+    assert template["name_i18n"] == {"ar": "فاتورة", "en": "Invoice"}
+
+
 def test_bulk_import_rejects_bad_type_and_non_main_admin(client, db, make_token, make_user, make_company):
     root = _main_admin(make_user)
     company = make_company("Acme", "acme")
@@ -191,4 +214,6 @@ def test_company_form_proposes_bulk_import_for_each_type(client, db, make_token,
     html = client.get("/companies").get_data(as_text=True)
     for kind in ("employees", "customers", "tasks", "services", "templates"):
         assert f'id="companyBulkFile-{kind}"' in html
+    assert 'accept=".csv,.json,text/csv,application/json"' in html
+    assert "downloadCompanyBulkJsonTemplate" in html
     assert "/bulk`" in html or "/bulk'" in html
