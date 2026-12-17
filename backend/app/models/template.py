@@ -4,6 +4,8 @@ from typing import Literal, Optional
 from bson import ObjectId
 from pydantic import BaseModel, Field, model_validator
 
+from app.utils.template_render import validate_template_html
+
 # Supported dual-language pairs for a document template.
 PAIR_LANGS = {
     "ar-fr": ("ar", "fr"),
@@ -69,6 +71,14 @@ class TemplateCreate(BaseModel):
             self.content_i18n = normalize_i18n(
                 self.content_i18n, self.language_pair, "content_i18n"
             )
+        # Content is HTML rendered with Jinja2: reject broken template syntax.
+        if self.content:
+            validate_template_html(self.content)
+        for lang, text in (self.content_i18n or {}).items():
+            try:
+                validate_template_html(text)
+            except ValueError as exc:
+                raise ValueError(f"content_i18n.{lang}: {exc}") from exc
         return self
 
 

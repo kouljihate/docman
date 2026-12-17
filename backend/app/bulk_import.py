@@ -11,7 +11,9 @@ records are stamped with the company's ``company_id`` and links are resolved
 inside that company only:
 - tasks may be assigned to an employee of the company (by username);
 - services link tasks of the company by title (``tasks`` separated by ``;``);
-- templates link a service of the company by name or id.
+- templates link a service of the company by name or id. Template content is
+  HTML with Jinja2 placeholders and is rendered by ``POST
+  /api/templates/<id>/render``.
 """
 import re
 

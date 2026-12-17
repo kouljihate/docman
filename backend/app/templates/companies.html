@@ -628,7 +628,7 @@ const COMPANY_BULK_TEMPLATES = {
     },
     templates: {
         headers: ['language_pair', 'name_ar', 'name_fr', 'name_en', 'description_ar', 'description_fr', 'description_en', 'content_ar', 'content_fr', 'content_en', 'service'],
-        sample: ['ar-fr', 'عقد كراء', 'Contrat de location', '', 'عقد كراء سكني', "Contrat de location d'habitation", '', 'نص العقد', 'Texte du contrat', '', 'Legal advice'],
+        sample: ['ar-fr', 'عقد كراء', 'Contrat de location', '', 'عقد كراء سكني', "Contrat de location d'habitation", '', '<h1>{{ '{{' }} template.name {{ '}}' }}</h1><p>العميل: {{ '{{' }} customer.full_name {{ '}}' }}</p>', '<h1>{{ '{{' }} template.name {{ '}}' }}</h1><p>Client : {{ '{{' }} customer.full_name {{ '}}' }}</p>', '', 'Legal advice'],
     },
 };
 

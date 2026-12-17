@@ -149,3 +149,88 @@ def test_dual_language_template_ar_fr_and_ar_en(
     )
     assert good_update.status_code == 200
     assert client.get(f"/api/templates/{fr_body['_id']}?lang=en").get_json()["name"] == "Lease contract"
+
+
+def test_template_html_is_rendered_with_jinja2(
+    client, db, make_token, make_user, make_company
+):
+    acme = make_company("Acme", "acme")
+    admin = make_user("local_admin", "acme-admin", acme["_id"])
+    customer = make_user("customer", "client", acme["_id"])
+    now = datetime.now(timezone.utc)
+    service_id = db.services.insert_one(
+        {
+            "company_id": acme["_id"],
+            "name": "Legal advice",
+            "task_ids": [],
+            "is_active": True,
+            "created_at": now,
+            "updated_at": now,
+        }
+    ).inserted_id
+    _login(client, make_token, admin)
+
+    created = client.post(
+        "/api/templates/",
+        json={
+            "language_pair": "ar-fr",
+            "name_i18n": {"ar": "عقد", "fr": "Contrat"},
+            "content_i18n": {
+                "ar": "<h1>{{ template.name }}</h1><p>{{ customer.full_name }}</p>",
+                "fr": (
+                    "<h1>{{ template.name }}</h1>"
+                    "<p>{{ customer.full_name }} / {{ company.company_name }}"
+                    " / {{ service.name }} / {{ extra }}</p>"
+                ),
+            },
+            "service_id": str(service_id),
+        },
+    )
+    assert created.status_code == 201
+    template_id = created.get_json()["_id"]
+
+    rendered = client.post(
+        f"/api/templates/{template_id}/render",
+        json={
+            "lang": "fr",
+            "customer_id": str(customer["_id"]),
+            "values": {"extra": "<b>x</b>"},
+        },
+    )
+    assert rendered.status_code == 200
+    body = rendered.get_json()
+    assert body["language"] == "fr"
+    assert body["template_id"] == template_id
+    assert "<h1>Contrat</h1>" in body["html"]
+    assert "Client" in body["html"]
+    assert "Acme" in body["html"]
+    assert "Legal advice" in body["html"]
+    # Values are escaped so they cannot inject HTML.
+    assert "&lt;b&gt;x&lt;/b&gt;" in body["html"]
+    # Customer data never exposes the password hash.
+    assert "password" not in body["html"]
+
+    arabic = client.post(
+        f"/api/templates/{template_id}/render", json={"lang": "ar"}
+    )
+    assert arabic.status_code == 200
+    assert "<h1>عقد</h1>" in arabic.get_json()["html"]
+
+    # A customer of another company is refused.
+    beta = make_company("Beta", "beta")
+    foreign = make_user("customer", "foreign", beta["_id"])
+    refused = client.post(
+        f"/api/templates/{template_id}/render",
+        json={"customer_id": str(foreign["_id"])},
+    )
+    assert refused.status_code == 404
+
+    # Broken Jinja2 syntax is rejected on create and on update.
+    bad = client.post(
+        "/api/templates/", json={"name": "Bad", "content": "{% if %}"}
+    )
+    assert bad.status_code == 400
+    bad_update = client.put(
+        f"/api/templates/{template_id}", json={"content": "{{ unclosed"}
+    )
+    assert bad_update.status_code == 400

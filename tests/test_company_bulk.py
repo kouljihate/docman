@@ -193,6 +193,63 @@ def test_bulk_import_accepts_json_items(client, db, make_token, make_user):
     assert template["name_i18n"] == {"ar": "فاتورة", "en": "Invoice"}
 
 
+def test_bulk_templates_store_html_and_render_with_jinja2(client, db, make_token, make_user):
+    root = _main_admin(make_user)
+    _login(client, make_token, root)
+    company = _create_company(client, "Htmlco")
+    company_id = company["_id"]
+
+    response = client.post(
+        f"/api/companies/{company_id}/bulk",
+        json={
+            "type": "templates",
+            "items": [
+                {
+                    "language_pair": "ar-en",
+                    "name_ar": "فاتورة",
+                    "name_en": "Invoice",
+                    "content_ar": "<h1>{{ template.name }}</h1><p>{{ company.company_name }}</p>",
+                    "content_en": "<h1>{{ template.name }}</h1><p>{{ customer.full_name }}</p><ul>{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>",
+                },
+                {
+                    "name": "Bad template",
+                    "content": "{% if %}",
+                },
+            ],
+        },
+    )
+    assert response.status_code == 201
+    result = response.get_json()
+    assert result["created"] == 1
+    assert len(result["errors"]) == 1
+    assert "Jinja2" in result["errors"][0]["reason"]
+
+    template = db.templates.find_one({"company_id": ObjectId(company_id)})
+    assert template["content_i18n"]["en"].startswith("<h1>")
+
+    admin = db.users.find_one({"username": "htmlco-admin"})
+    customer = make_user("customer", "buyer", ObjectId(company_id))
+    _login(client, make_token, admin)
+    rendered = client.post(
+        f"/api/templates/{template['_id']}/render",
+        json={
+            "lang": "en",
+            "customer_id": str(customer["_id"]),
+            "values": {"items": ["one", "two"]},
+        },
+    )
+    assert rendered.status_code == 200
+    html = rendered.get_json()["html"]
+    assert "<h1>Invoice</h1>" in html
+    assert "<li>one</li><li>two</li>" in html
+    assert "Buyer" in html
+
+    arabic = client.post(
+        f"/api/templates/{template['_id']}/render", json={"lang": "ar"}
+    )
+    assert "Htmlco" in arabic.get_json()["html"]
+
+
 def test_bulk_import_rejects_bad_type_and_non_main_admin(client, db, make_token, make_user, make_company):
     root = _main_admin(make_user)
     company = make_company("Acme", "acme")

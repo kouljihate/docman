@@ -4,6 +4,23 @@ All notable changes to Document Manager are recorded here.
 The version is defined once in `backend/config.py` (`VERSION`) and follows
 [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [3.42.0] - 2026-12-17
+
+### Added
+- Document templates store HTML content with Jinja2 placeholders, and
+  companies added with bulk import get their templates in HTML.
+- `POST /api/templates/<id>/render` renders a template's HTML with Jinja2 in
+  the chosen language (`lang`), with the company, template, linked service,
+  optional customer of the same company and extra `values` in the context.
+  Values are autoescaped and the environment is sandboxed; `today` and `now`
+  are always available.
+
+### Changed
+- Template create, update and bulk import reject content with invalid Jinja2
+  syntax per row.
+- The CSV/JSON sample template for bulk templates now shows HTML content with
+  Jinja2 placeholders (`{{ template.name }}`, `{{ customer.full_name }}`).
+
 ## [3.41.0] - 2026-12-16
 
 ### Added
